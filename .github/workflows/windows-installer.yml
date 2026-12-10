@@ -1,0 +1,31 @@
+# UUID: 82c74c26-f2ac-42d0-9d3c-1b8c7f5fb3be
+name: Windows installer
+on:
+  workflow_dispatch:
+  push:
+    branches: [upgrade/electron-node]
+    paths: [.github/workflows/windows-installer.yml]
+permissions:
+  contents: read
+jobs:
+  installer:
+    runs-on: windows-latest
+    env:
+      CL: -D_SILENCE_EXPERIMENTAL_COROUTINE_DEPRECATION_WARNINGS
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.11'
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run package:win
+      - uses: actions/upload-artifact@v4
+        with:
+          name: DWARFLab-Viewer-Windows-x64
+          path: build/DWARFLab-Viewer-Setup-*-x64.exe
+          if-no-files-found: error
+          retention-days: 3

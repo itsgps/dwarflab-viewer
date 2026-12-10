@@ -19,7 +19,7 @@ npmRebuild: true
 # Publish built installers to GitHub Releases (used by the release workflow).
 publish:
   provider: github
-  owner: alikh31
+  owner: itsgps
   repo: dwarflab-viewer
 
 mac:
@@ -44,6 +44,7 @@ win:
   # Unsigned: users click "More info" → "Run anyway" on SmartScreen.
 
 nsis:
+  artifactName: DWARFLab-Viewer-Setup-${version}-x64.exe
   oneClick: false
   perMachine: false
   allowToChangeInstallationDirectory: true
