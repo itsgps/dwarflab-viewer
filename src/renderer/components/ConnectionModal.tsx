@@ -3,7 +3,7 @@ import { DeviceList } from './DeviceList';
 import { WifiConfigForm } from './WifiConfigForm';
 import type { DiscoveredDevice, SerializedBleDevice } from '../lib/types';
 
-type Step = 'discovering' | 'connecting' | 'manual' | 'ble-scan' | 'wifi-config' | 'wifi-applying';
+type Step = 'discovering' | 'connecting' | 'manual' | 'ble-scan' | 'ble-select' | 'wifi-config' | 'wifi-applying';
 
 interface Props {
   onConnected: (host: string) => void;
@@ -16,7 +16,7 @@ export function ConnectionModal({ onConnected }: Props) {
   const [manualHost, setManualHost] = useState('192.168.88.1');
   const [statusText, setStatusText] = useState('');
   const [bleDevices, setBleDevices] = useState<SerializedBleDevice[]>([]);
-  const [configDevice, setConfigDevice] = useState<DiscoveredDevice | null>(null);
+  const [configDevice, setConfigDevice] = useState<SerializedBleDevice | null>(null);
   const cleanupRef = useRef<(() => void) | null>(null);
 
   // Auto-start discovery on mount; cleanup on unmount.
@@ -77,9 +77,9 @@ export function ConnectionModal({ onConnected }: Props) {
     }
   };
 
-  const handleConfigure = async (device: DiscoveredDevice) => {
+  const handleConfigure = async (device?: DiscoveredDevice) => {
     await handleStopDiscovery();
-    setConfigDevice(device);
+    setConfigDevice(null);
     setStep('ble-scan');
     setError(null);
     setBleDevices([]);
@@ -93,24 +93,29 @@ export function ConnectionModal({ onConnected }: Props) {
         setError('No telescopes found via Bluetooth. Make sure the telescope is powered on and nearby.');
         setStep('discovering');
         setConfigDevice(null);
-        handleDiscover();
         return;
       }
 
-      // Auto-connect if only one device, or match by name
-      const match = found.find((b) =>
-        device.name && b.name.toLowerCase().includes(device.name.toLowerCase().replace('dwarf_', 'dwarf'))
-      ) || found[0];
+      const match = device && found.find((b) => device.name &&
+        b.name.toLowerCase() === device.name.toLowerCase());
+      if (match) await connectBle(match);
+      else setStep('ble-select');
+    } catch (err) {
+      setError(`Bluetooth error: ${String(err)}`);
+      setStep('discovering');
+    }
+  };
 
-      setStatusText(`Connecting to ${match.name} via Bluetooth...`);
-      await window.api.ble.connect(match.address);
-
+  const connectBle = async (device: SerializedBleDevice) => {
+    setStep('ble-scan');
+    setStatusText(`Connecting to ${device.name} via Bluetooth...`);
+    try {
+      await window.api.ble.connect(device.address);
+      setConfigDevice(device);
       setStep('wifi-config');
     } catch (err) {
       setError(`Bluetooth error: ${String(err)}`);
       setStep('discovering');
-      setConfigDevice(null);
-      handleDiscover();
     }
   };
 
@@ -184,6 +189,22 @@ export function ConnectionModal({ onConnected }: Props) {
                   setStep('manual');
                 }}
               />
+              <button onClick={() => handleConfigure()} className="mt-3 w-full py-2 rounded-xl bg-dwarf-surface-hover text-sm font-medium">
+                Bluetooth Wi-Fi setup
+              </button>
+            </div>
+          )}
+
+          {step === 'ble-select' && (
+            <div className="space-y-2">
+              <h3>Select your Bluetooth telescope</h3>
+              {bleDevices.map((device) => (
+                <button key={device.address} onClick={() => connectBle(device)}
+                  className="block w-full p-3 rounded-xl bg-dwarf-surface-hover text-left">
+                  {device.name} · {device.address}
+                </button>
+              ))}
+              <button onClick={handleDiscover}>Back</button>
             </div>
           )}
 
