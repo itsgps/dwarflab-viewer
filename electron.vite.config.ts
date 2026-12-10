@@ -16,10 +16,5 @@ export default defineConfig({
     worker: { format: 'es' },
     // libde265's Emscripten build breaks under the dev-server dependency optimizer
     optimizeDeps: { exclude: ['@yume-chan/libde265'] },
-    build: {
-      rolldownOptions: {
-        input: './src/renderer/index.html',
-      },
-    },
   },
 });

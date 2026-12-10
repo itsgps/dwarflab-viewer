@@ -17,22 +17,26 @@ export function WifiConfigForm({ onSubmit, onBack }: Props) {
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [networks, setNetworks] = useState<WifiNetwork[]>([]);
-  const [scanning, setScanning] = useState(false);
+  const [scanning, setScanning] = useState(true);
+  const [scanError, setScanError] = useState('');
+  const [loadingAp, setLoadingAp] = useState(false);
   const [apInfo, setApInfo] = useState<{ ssid: string; password: string } | null>(null);
 
-  // Load AP info and scan WiFi on mount
+  // The BLE SDK shares a notification listener across commands.
   useEffect(() => {
-    window.api.ble.getApInfo().then(setApInfo).catch(() => {});
     scanNetworks();
   }, []);
 
   const scanNetworks = async () => {
+    setScanError('');
     setScanning(true);
     try {
       const results = await window.api.ble.scanWifi();
       setNetworks(results.filter((n) => n.ssid));
-    } catch {
-      // ignore
+    } catch (error) {
+      setScanError(String(error).includes('timeout')
+        ? 'The telescope did not return a Wi-Fi scan before the Bluetooth timeout.'
+        : 'Could not read Wi-Fi networks from the telescope over Bluetooth.');
     }
     setScanning(false);
   };
@@ -60,6 +64,7 @@ export function WifiConfigForm({ onSubmit, onBack }: Props) {
       <div className="flex items-center justify-between mb-2">
         <button
           type="button"
+          disabled={loadingAp || scanning}
           onClick={onBack}
           className="text-sm text-dwarf-muted hover:text-dwarf-text transition-colors"
         >
@@ -73,6 +78,7 @@ export function WifiConfigForm({ onSubmit, onBack }: Props) {
       <div className="flex rounded-xl bg-dwarf-bg p-1">
         <button
           type="button"
+          disabled={loadingAp}
           onClick={() => setMode('sta')}
           className={`flex-1 py-2 rounded-lg text-sm font-medium transition-colors ${
             mode === 'sta'
@@ -84,7 +90,19 @@ export function WifiConfigForm({ onSubmit, onBack }: Props) {
         </button>
         <button
           type="button"
-          onClick={() => setMode('ap')}
+          disabled={scanning || loadingAp}
+          onClick={async () => {
+            setMode('ap');
+            if (apInfo) return;
+            setLoadingAp(true);
+            try {
+              setApInfo(await window.api.ble.getApInfo());
+            } catch {
+              // Hotspot credentials are optional.
+            } finally {
+              setLoadingAp(false);
+            }
+          }}
           className={`flex-1 py-2 rounded-lg text-sm font-medium transition-colors ${
             mode === 'ap'
               ? 'bg-dwarf-accent text-white'
@@ -109,6 +127,7 @@ export function WifiConfigForm({ onSubmit, onBack }: Props) {
           )}
           <button
             type="submit"
+            disabled={loadingAp || scanning}
             className="w-full py-3 bg-dwarf-accent hover:bg-dwarf-accent-hover rounded-xl font-medium transition-colors"
           >
             Switch to Hotspot
@@ -165,7 +184,8 @@ export function WifiConfigForm({ onSubmit, onBack }: Props) {
                   </div>
                 </button>
               ))}
-              {!scanning && networks.length === 0 && (
+              {scanError && <p role="alert" className="p-3 text-sm text-dwarf-danger">{scanError}</p>}
+              {!scanning && !scanError && networks.length === 0 && (
                 <div className="p-3 text-center text-xs text-dwarf-muted">No networks found</div>
               )}
             </div>
@@ -205,6 +225,7 @@ export function WifiConfigForm({ onSubmit, onBack }: Props) {
 
           <button
             type="submit"
+            disabled={loadingAp || scanning}
             className="w-full py-3 bg-dwarf-accent hover:bg-dwarf-accent-hover rounded-xl font-medium transition-colors"
           >
             Connect to WiFi
