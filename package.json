@@ -49,7 +49,7 @@
     "typescript": "^7.0.2"
   },
   "overrides": {
-    "node-gyp": "^12.4.0",
+    "node-gyp": "^13.2.0",
     "@abandonware/bluetooth-hci-socket": {
       "@mapbox/node-pre-gyp": "2.0.3"
     },

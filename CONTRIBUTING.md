@@ -23,7 +23,7 @@ npm ci
 npm run dev
 ```
 
-`package.json` overrides `node-gyp` to 12.x for every dependency that builds a
+`package.json` overrides `node-gyp` to 13.x for every dependency that builds a
 native module (the BLE stack, and `@electron/rebuild` when packaging). The
 versions those packages ask for (9.x / 10.x) don't recognise Visual Studio 2026,
 which is what GitHub's `windows-latest` runners now ship, so Windows installs
