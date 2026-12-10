@@ -1,11 +1,11 @@
-import type { BleConnection } from '@alikh/dwarflab-ble';
+import type { BleConnection, BleDevice } from '@alikh/dwarflab-ble';
 
 interface CachedDevice {
   name: string;
   address: string;
   rssi: number;
   /** The full BleDevice object from scan (contains non-serializable peripheral) */
-  bleDevice: unknown;
+  bleDevice: BleDevice;
 }
 
 export class BleService {
@@ -34,15 +34,26 @@ export class BleService {
     const device = this.devices.find((d) => d.address === address);
     if (!device) throw new Error(`Device ${address} not found in scan results`);
 
-    const { DwarfBle } = await import('@alikh/dwarflab-ble');
-    // Reuse the same DwarfBle instance that scanned
-    if (!this.ble) {
-      this.ble = new DwarfBle();
+    const { BleConnection } = await import('@alikh/dwarflab-ble');
+    const connection = new BleConnection(device.bleDevice);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      // Windows may report an unreachable peripheral without completing discovery.
+      await Promise.race([
+        connection.connect(),
+        new Promise<never>((_, reject) => {
+          timer = setTimeout(() => reject(new Error(
+            'Bluetooth connection timed out before the telescope services were ready. Move closer and scan again.'
+          )), 20000);
+        }),
+      ]);
+      this.connection = connection;
+    } catch (error) {
+      void connection.disconnect().catch(() => {});
+      throw error;
+    } finally {
+      clearTimeout(timer);
     }
-    const ble = this.ble as InstanceType<typeof DwarfBle>;
-
-    // Pass the original BleDevice object (with its peripheral reference intact)
-    this.connection = await ble.connect(device.bleDevice as Parameters<typeof ble.connect>[0]);
   }
 
   async getConfig(): Promise<unknown> {
