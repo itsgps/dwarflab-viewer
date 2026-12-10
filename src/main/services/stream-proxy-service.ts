@@ -150,12 +150,15 @@ export class StreamProxyService {
     const rtsp = new RtspClient(rtspUrl);
     entry.rtsp = rtsp;
 
+    const current = () => this.streams.get(name) === entry && entry.rtsp === rtsp;
     rtsp.connect().then(() => {
+      if (!current()) return;
       entry.connected = true;
       entry.lastNalAt = Date.now();
       console.log(`[StreamProxy] ${name} RTSP connected ${rtspUrl}`);
-      this.statusListener?.(name, 'connected');
+
     }).catch((err) => {
+      if (!current()) return;
       const message = (err as Error).message;
       console.log(`[StreamProxy] ${name} RTSP connect failed: ${message}`);
       this.statusListener?.(name, 'failed', message);
@@ -164,7 +167,9 @@ export class StreamProxyService {
 
     let nalCount = 0;
     rtsp.on('nal', (nal: NalUnit) => {
+      if (!current()) return;
       nalCount++;
+      if (nalCount === 1) this.statusListener?.(name, 'connected');
       entry.lastNalAt = Date.now();
       if (nalCount === 1 || nalCount === 10 || nalCount === 100) {
         console.log(`[StreamProxy] ${name} got ${nalCount} NALs (latest isKeyframe=${nal.isKeyframe} marker=${nal.marker} size=${nal.data.length})`);
@@ -177,6 +182,7 @@ export class StreamProxyService {
     });
 
     rtsp.on('close', () => {
+      if (!current()) return;
       console.log(`[StreamProxy] ${name} RTSP closed`);
       entry.connected = false;
       entry.gotKeyframe = false;
@@ -186,9 +192,9 @@ export class StreamProxyService {
 
   private retryRtsp(name: StreamName, delayMs: number): void {
     if (!this.host || !this.streams.has(name)) return;
-    const host = this.host;
+    const source = this.streams.get(name)?.rtsp;
     setTimeout(() => {
-      if (this.host === host && this.streams.has(name)) {
+      if (source && this.streams.get(name)?.rtsp === source) {
         this.connectRtsp(name, this.urlFor(name));
       }
     }, delayMs);

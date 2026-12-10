@@ -190,15 +190,22 @@ export function MjpegStream({ src, alt, className, cameraId, showDecoderBadge = 
             return;
           }
 
-          // Successful connection — reset attempt counter
-          attempts = 0;
+
           player?.reset();
           const reader = res.body.getReader();
           let chunkCount = 0;
 
           function pump(): void {
             reader.read().then(({ done, value }) => {
-              if (done || abort.signal.aborted) return;
+              if (abort.signal.aborted) return;
+              // Restarting the proxy ends the old HTTP response cleanly.
+              if (done) {
+                setLoaded(false);
+                scheduleRetry('Stream ended');
+                return;
+              }
+              attempts = 0;
+              rearmFired = false;
 
               chunkCount++;
 

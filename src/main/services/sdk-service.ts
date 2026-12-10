@@ -244,11 +244,9 @@ export class SdkService {
         this.setTeleStreamDead(false);
         return;
       }
+      if (this.state.stackingJob && this.state.stackingJob.state !== 'stopped') return;
       this.teleRtspFailures++;
-      const stacking = this.state.stackingJob != null && this.state.stackingJob.state !== 'stopped';
-      if (stacking) return; // the firmware drops the route during a stack; it is re-armed when the stack ends
-      const afterAstroAf = Date.now() - this.astroAfEndedAt < 30000;
-      if (afterAstroAf || this.teleRtspFailures >= 4) {
+      if (this.teleRtspFailures >= 4) {
         this.setTeleStreamDead(true);
       } else if (this.teleRtspFailures === 2) {
         void this.rearmCameraRoutes();
@@ -257,7 +255,6 @@ export class SdkService {
   }
 
   private teleRtspFailures = 0;
-  private astroAfEndedAt = 0;
 
   private setTeleStreamDead(dead: boolean): void {
     if (this.state.teleStreamDead === dead) return;
@@ -321,21 +318,21 @@ export class SdkService {
    *  firmware drops the routes after astro operations (live stacking, EQ
    *  solving), so this is a safe "kick" we can call after any such op. */
   private async rearmCameraRoutes(): Promise<void> {
-    if (!this.client) return;
+    const client = this.client;
+    if (!client) return;
     try {
       await Promise.all([
-        this.client.sendCommandNoWait(Command.CAMERA_TELE_OPEN_CAMERA, {
+        client.sendCommandNoWait(Command.CAMERA_TELE_OPEN_CAMERA, {
           rtspEncodeType: 1,
         }).catch(() => {}),
-        this.client.sendCommandNoWait(Command.CAMERA_WIDE_OPEN_CAMERA, {
+        client.sendCommandNoWait(Command.CAMERA_WIDE_OPEN_CAMERA, {
           rtspEncodeType: 1,
         }).catch(() => {}),
       ]);
       // Give the firmware a moment, then restart the stream proxy so it
       // re-DESCRIBEs the routes and reconnects.
-      const host = this.client.host;
       setTimeout(() => {
-        if (host) this.streamProxy?.startStreams(host);
+        if (this.client === client && client.host) this.streamProxy?.startStreams(client.host);
       }, 1500);
     } catch {
       /* best-effort */
@@ -525,14 +522,8 @@ export class SdkService {
       case 15257: // NOTIFY_FOCUS_POSITION
         if (typeof d.pos === 'number') this.state.focusPosition = d.pos;
         break;
-      case 15234: // NOTIFY_STREAM_TYPE — tele switching to type 2 means the RTSP route is gone
-        if (d.streamType === 2 && (d.camId ?? 0) === 0 && this.state.stackingJob == null) {
-          this.setTeleStreamDead(true);
-        }
-        break;
-      case 15278: // NOTIFY_ASTRO_AUTO_FOCUS_STATE
-      case 15280: // NOTIFY_ASTRO_AUTO_FOCUS_FAST_STATE — terminal (3 or empty) arms the "dead after AF" check
-        if (d.state === 3 || typeof d.state !== 'number') this.astroAfEndedAt = Date.now();
+      case 15234: // A stream type change alone does not establish a lost preview.
+        console.log('[Preview] camera', d.camId ?? 0, 'stream type', d.streamType);
         break;
       case 15264: { // NOTIFY_GENERAL_INT_PARAM — echoed param changes
         // paramId comes through as string (Long.toString()); decode it
@@ -831,6 +822,7 @@ export class SdkService {
     }
     this.unsubscribeNotifications?.();
     this.unsubscribeNotifications = null;
+    this.teleRtspFailures = 0;
     this.streamProxy?.stopStreams();
     if (this.client) {
       this.client.disconnect();

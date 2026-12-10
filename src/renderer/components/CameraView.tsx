@@ -36,11 +36,9 @@ export function CameraView({ host, onDisconnect }: Props) {
   const [stackingOpen, setStackingOpen] = useState(false);
   const [locationDialogOpen, setLocationDialogOpen] = useState(false);
   const [storedLocation, setStoredLocation] = useState<StoredLocation | null>(null);
-  // Severe-failure banner: the main stream stayed dead even after the RTSP
-  // re-arm — likely the daemon died and only a reboot recovers it (STACKING_UX
-  // §4.4). Dismissible; auto-clears if the stream recovers.
   const [streamDead, setStreamDead] = useState(false);
   const [rebootBannerDismissed, setRebootBannerDismissed] = useState(false);
+  const [previewAttempt, setPreviewAttempt] = useState(0);
   const [rebooting, setRebooting] = useState(false);
   const deviceState = useDeviceState();
 
@@ -181,6 +179,7 @@ export function CameraView({ host, onDisconnect }: Props) {
         }`}
       >
         <MjpegStream
+          key={previewAttempt}
           src={mainUrl}
           alt={`${mainLabel} camera`}
           cameraId={mainCamera}
@@ -190,8 +189,6 @@ export function CameraView({ host, onDisconnect }: Props) {
         />
       </div>
 
-      {/* Severe-failure banner — the stream stayed dead even after RTSP re-arm;
-          likely needs a device reboot (NOT an astro-reset). Dismissible. */}
       {(streamDead || deviceState.teleStreamDead) && !rebootBannerDismissed && (
         <div className="absolute top-24 left-1/2 -translate-x-1/2 z-50 pointer-events-auto">
           <div className="flex items-center gap-3 px-4 py-2.5 rounded-xl bg-amber-400/15 backdrop-blur-xl border border-amber-400/30 shadow-2xl shadow-black/30">
@@ -200,9 +197,24 @@ export function CameraView({ host, onDisconnect }: Props) {
             </svg>
             <span className="text-sm text-amber-100">
               {deviceState.teleStreamDead
-                ? 'The tele camera stopped streaming (this happens after astro auto-focus). Only a reboot brings it back.'
-                : 'Live view unavailable — the device may need a reboot.'}
+                ? 'Tele preview interrupted. Try a shorter exposure or retry live view.'
+                : 'Live view interrupted.'}
             </span>
+            <button
+              disabled={stackActive}
+              onClick={async () => {
+                try {
+                  await window.api.stream.rearm();
+                  setStreamDead(false);
+                  setPreviewAttempt((attempt) => attempt + 1);
+                } catch {
+                  pushToast('Could not restart live view', 'err');
+                }
+              }}
+              className="px-3 py-1 rounded-full bg-dwarf-accent text-xs font-medium disabled:opacity-50"
+            >
+              Retry live view
+            </button>
             <button
               onClick={handleReboot}
               disabled={rebooting}
