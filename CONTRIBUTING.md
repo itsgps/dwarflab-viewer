@@ -14,18 +14,14 @@ are very welcome.
 
 ## Development setup
 
-Requires Node.js ≥ 18.
+Use Node.js 24 LTS (24.22 or later in the 24.x series).
 
 ```bash
-git clone https://github.com/alikh31/dwarflab-viewer.git
+git clone https://github.com/itsgps/dwarflab-viewer.git
 cd dwarflab-viewer
-npm install
+npm ci
 npm run dev
 ```
-
-`npm install` runs `patch-package` as a postinstall step. No patches are needed at
-the moment — the former `jmuxer` codec-string fix was upstreamed in jmuxer 2.1.3 —
-but the hook stays so a future patch in `patches/` applies automatically.
 
 `package.json` overrides `node-gyp` to 12.x for every dependency that builds a
 native module (the BLE stack, and `@electron/rebuild` when packaging). The
@@ -34,7 +30,7 @@ which is what GitHub's `windows-latest` runners now ship, so Windows installs
 and packaging fail without the override. On Windows you need Visual Studio (or
 the Build Tools) with the "Desktop development with C++" workload for the native
 build; the pure-JS build (`npm run build`) works without it if you install with
-`--ignore-scripts` and run `npx patch-package` yourself.
+`--ignore-scripts`.
 
 ## Before opening a pull request
 

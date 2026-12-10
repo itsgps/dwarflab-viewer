@@ -1,26 +1,23 @@
-import { defineConfig, externalizeDepsPlugin } from 'electron-vite';
+import { defineConfig } from 'electron-vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 
 export default defineConfig({
   main: {
-    plugins: [externalizeDepsPlugin()],
     build: {
-      rollupOptions: {
+      rolldownOptions: {
         external: ['@abandonware/noble'],
       },
     },
   },
-  preload: {
-    plugins: [externalizeDepsPlugin()],
-  },
+  preload: {},
   renderer: {
     plugins: [react(), tailwindcss()],
     worker: { format: 'es' },
     // libde265's Emscripten build breaks under the dev-server dependency optimizer
     optimizeDeps: { exclude: ['@yume-chan/libde265'] },
     build: {
-      rollupOptions: {
+      rolldownOptions: {
         input: './src/renderer/index.html',
       },
     },

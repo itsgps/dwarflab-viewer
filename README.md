@@ -151,12 +151,12 @@ are **unverified** — reports welcome via
 
 ## Development
 
-Requires Node.js ≥ 18.
+Use Node.js 24 LTS (24.22 or later in the 24.x series).
 
 ```bash
-git clone https://github.com/alikh31/dwarflab-viewer.git
+git clone https://github.com/itsgps/dwarflab-viewer.git
 cd dwarflab-viewer
-npm install
+npm ci
 npm run dev          # launch the app in dev mode (hot reload)
 ```
 

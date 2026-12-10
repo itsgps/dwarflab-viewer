@@ -25,7 +25,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Verify tag matches package version
         shell: bash
@@ -72,7 +72,7 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       # electron-builder rebuilds the native BLE stack (noble → libusb) against
       # Electron's headers when packaging. On Linux the libusb build needs the
@@ -82,26 +82,20 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y libudev-dev build-essential
 
       - name: Set up Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version: 24
           cache: npm
 
       # node-gyp (native @abandonware/noble build) needs Python distutils,
       # removed from the stdlib in Python 3.12 — pin 3.11.
       - name: Set up Python 3.11 (for node-gyp)
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: "3.11"
 
-      # Remove the lockfile before installing to dodge npm's optional-dependency
-      # bug (npm/cli#4828) that can skip the platform-specific @rollup/rollup-*
-      # binary the Vite build needs. A fresh resolve installs the right one.
       - name: Install dependencies
-        shell: bash
-        run: |
-          rm -f package-lock.json
-          npm install --no-audit --no-fund
+        run: npm ci
         env:
           npm_config_build_from_source: "false"
           # VS 2026's MSVC rejects noble's legacy /await coroutines without this define
