@@ -28,4 +28,4 @@ jobs:
           name: DWARFLab-Viewer-Windows-x64
           path: build/DWARFLab-Viewer-Setup-*-x64.exe
           if-no-files-found: error
-          retention-days: 3
+          retention-days: 2
